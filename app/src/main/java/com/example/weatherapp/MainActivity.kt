@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
 
         val cityName = etCity.text.toString().trim()
 
+        // Case 1: Empty city name
         if (cityName.isEmpty()) {
             Toast.makeText(
                 this,
@@ -70,9 +71,10 @@ class MainActivity : AppCompatActivity() {
 
                 val locations = locationResponse.results
 
+                // Case 2: Invalid city
                 if (locations.isNullOrEmpty()) {
 
-                    tvResult.text = "City not found."
+                    tvResult.text = "City not found. Please enter a valid city name."
 
                     return@launch
                 }
@@ -82,7 +84,7 @@ class MainActivity : AppCompatActivity() {
                 val latitude = location.latitude
                 val longitude = location.longitude
 
-                // Step 2: Get weather using the coordinates
+                // Step 2: Request weather data
                 val weatherResponse =
                     RetrofitClient.weatherApi.getWeather(
                         latitude = latitude,
@@ -90,22 +92,42 @@ class MainActivity : AppCompatActivity() {
                         hourly = "temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m"
                     )
 
+                // Case 4: API returned an unsuccessful response
+                if (!weatherResponse.isSuccessful) {
+
+                    tvResult.text =
+                        "Unable to get weather data. Please try again later."
+
+                    return@launch
+                }
+
+                val weatherData = weatherResponse.body()
+
+                if (weatherData == null) {
+
+                    tvResult.text =
+                        "No weather data was received from the server."
+
+                    return@launch
+                }
+
+                // Step 3: Extract weather information
                 val temperature =
-                    weatherResponse.hourly.temperature_2m[0]
+                    weatherData.hourly.temperature_2m[0]
 
                 val weatherCode =
-                    weatherResponse.hourly.weather_code[0]
+                    weatherData.hourly.weather_code[0]
 
                 val weatherDescription =
                     getWeatherDescription(weatherCode)
 
                 val humidity =
-                    weatherResponse.hourly.relative_humidity_2m[0]
+                    weatherData.hourly.relative_humidity_2m[0]
 
                 val windSpeed =
-                    weatherResponse.hourly.wind_speed_10m[0]
+                    weatherData.hourly.wind_speed_10m[0]
 
-                // Step 3: Display the result
+                // Step 4: Display weather information
                 tvResult.text = """
                     City: ${location.name}
                     Country: ${location.country ?: "Unknown"}
@@ -121,9 +143,13 @@ class MainActivity : AppCompatActivity() {
 
             } catch (e: Exception) {
 
+                // Case 3: Network error
+                tvResult.text =
+                    "Unable to connect to the weather service. Please check your internet connection."
+
                 Toast.makeText(
                     this@MainActivity,
-                    "Failed to get weather data",
+                    "Network error. Please check your connection.",
                     Toast.LENGTH_SHORT
                 ).show()
             }
